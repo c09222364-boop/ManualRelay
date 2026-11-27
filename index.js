@@ -196,3 +196,21 @@ export async function restoreConnection() {
 
 const host = context();
 host.eventSource.on(host.eventTypes.APP_READY, initializeMode);
+
+// Presets can select another provider. Keep normal chat on the local transport
+// while the manual switch is on, including after a linked preset is loaded.
+function keepManualConnection() {
+    const ctx = context();
+    if (!ctx.extensionSettings.manualRelay?.enabled) return;
+    const settings = ctx.chatCompletionSettings;
+    if (ctx.mainApi !== 'openai' || settings.chat_completion_source !== 'custom' ||
+        settings.custom_url !== endpoint || ctx.onlineStatus === 'no_connection') {
+        return applyMode(true);
+    }
+}
+host.eventSource.on(host.eventTypes.GENERATION_AFTER_COMMANDS, (_type, _options, dryRun) => {
+    if (!dryRun) return keepManualConnection();
+});
+for (const event of [host.eventTypes.MAIN_API_CHANGED, host.eventTypes.CHATCOMPLETION_SOURCE_CHANGED]) {
+    host.eventSource.on(event, () => setTimeout(keepManualConnection, 0));
+}
