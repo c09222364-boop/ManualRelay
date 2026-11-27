@@ -1,6 +1,5 @@
-.manual-relay-setting { margin: 0; padding: 8px 15px 12px; gap: 6px; }
-#manual-relay-menu-entry .relay-menu-check { margin-inline-start: auto; font-size: .8em; }
-#manual-relay-menu-entry[aria-pressed="false"] .relay-menu-check { visibility: hidden; }
+.manual-relay-setting { display: flex; align-items: center; gap: 6px; padding: 8px 15px 12px; }
+.manual-relay-setting input { width: 16px; height: 16px; accent-color: #7da287; }
 
 .st-manual-relay {
     box-sizing: border-box;

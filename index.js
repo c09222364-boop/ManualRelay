@@ -173,15 +173,15 @@ async function applyMode(enabled) {
     prefs.enabled = enabled;
     const checkbox = document.getElementById('manual-relay-mode');
     if (checkbox) checkbox.checked = enabled;
-    document.getElementById('manual-relay-menu-entry')?.setAttribute('aria-pressed', String(enabled));
     ctx.saveSettingsDebounced();
 }
 
 async function initializeMode() {
     const ctx = context();
-    const settingsPanel = document.getElementById('extensions_settings');
+    const settingsPanel = document.querySelector('#extensions_settings, #extensions_settings2');
     if (!settingsPanel || document.getElementById('manual-relay-mode')) return;
     const drawer = document.createElement('div');
+    drawer.id = 'manual-relay-settings';
     drawer.className = 'inline-drawer';
     drawer.innerHTML = `
         <div class="inline-drawer-toggle inline-drawer-header">
@@ -189,42 +189,16 @@ async function initializeMode() {
             <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
         </div>
         <div class="inline-drawer-content">
-            <label class="checkbox_label manual-relay-setting">
+            <label class="manual-relay-setting">
                 <input type="checkbox" id="manual-relay-mode"><span>启用</span>
             </label>
         </div>`;
     const checkbox = drawer.querySelector('input');
     checkbox.checked = ctx.extensionSettings.manualRelay?.enabled ?? true;
-    settingsPanel.append(drawer);
+    const toolbox = document.querySelector('#rm_extensions_block #chat-toolbox-extension-settings');
+    if (toolbox) toolbox.after(drawer);
+    else settingsPanel.append(drawer);
     checkbox.onchange = () => applyMode(checkbox.checked);
-
-    const entry = document.createElement('a');
-    entry.id = 'manual-relay-menu-entry';
-    entry.className = 'list-group-item';
-    entry.href = '#';
-    entry.setAttribute('role', 'button');
-    entry.setAttribute('aria-pressed', String(checkbox.checked));
-    entry.innerHTML = '<i class="fa-lg fa-solid fa-copy" aria-hidden="true"></i><span>手动转发</span><span class="fa-solid fa-check relay-menu-check" aria-hidden="true"></span>';
-    entry.onclick = event => {
-        event.preventDefault();
-        checkbox.click();
-    };
-    entry.onkeydown = event => {
-        if (event.key === ' ' || event.key === 'Enter') {
-            event.preventDefault();
-            event.stopPropagation();
-            if (!event.repeat) entry.click();
-        }
-    };
-    function placeMenuEntry() {
-        const menu = document.querySelector('#options .options-content') ?? document.getElementById('options');
-        if (!menu) return;
-        const toolbox = menu.querySelector('#chat-toolbox-menu-entry');
-        if (toolbox && toolbox.nextElementSibling !== entry) toolbox.after(entry);
-        else if (entry.parentElement !== menu) menu.append(entry);
-    }
-    placeMenuEntry();
-    document.getElementById('options_button')?.addEventListener('click', placeMenuEntry);
     if (checkbox.checked) await applyMode(true);
 }
 
