@@ -1,0 +1,14 @@
+{
+    "display_name": "手动转发",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "Manual Relay contributors",
+    "version": "1.0.0",
+    "hooks": {
+        "disable": "restoreConnection",
+        "delete": "restoreConnection"
+    }
+}
