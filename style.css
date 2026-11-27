@@ -1,3 +1,7 @@
+.manual-relay-setting { margin: 0; padding: 8px 15px 12px; gap: 6px; }
+#manual-relay-menu-entry .relay-menu-check { margin-inline-start: auto; font-size: .8em; }
+#manual-relay-menu-entry[aria-pressed="false"] .relay-menu-check { visibility: hidden; }
+
 .st-manual-relay {
     box-sizing: border-box;
     width: min(46rem, 94vw);
