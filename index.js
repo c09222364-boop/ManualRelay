@@ -7,10 +7,10 @@ const context = () => window.SillyTavern.getContext();
 let pending = null;
 
 const tokenProfiles = [
-    { id: 'gpt-4o', label: 'GPT-4o' },
-    { id: 'gpt-4', label: 'GPT-3.5 / GPT-4' },
+    { id: 'gpt-4o', label: 'GPT' },
     { id: 'claude', label: 'Claude' },
     { id: 'gemma', label: 'Gemini' },
+    { id: 'deepseek', label: 'DeepSeek' },
 ];
 
 async function countPromptTokens(text, profile, ctx, signal) {
@@ -36,6 +36,10 @@ function startPromptCounter(dialog, text, ctx) {
     const stats = dialog.querySelector('[data-prompt-stats]');
     const saved = ctx.extensionSettings.manualRelay?.tokenProfile;
     select.value = tokenProfiles.some(item => item.id === saved) ? saved : tokenProfiles[0].id;
+    if (saved === 'gpt-4') {
+        ctx.extensionSettings.manualRelay.tokenProfile = select.value;
+        ctx.saveSettingsDebounced();
+    }
     const characters = Array.from(text).length.toLocaleString('zh-CN');
     stats.title = `完整复制文本共 ${characters} 字符；所有选项均为 token 估算，不含目标网页的其他上下文。`;
     let active = null;
@@ -296,29 +300,32 @@ async function initializeMode() {
     if (!settingsPanel || document.getElementById('manual-relay-mode')) return;
     const drawer = document.createElement('div');
     drawer.id = 'manual-relay-settings';
-    drawer.className = 'inline-drawer';
     drawer.innerHTML = `
-        <div class="inline-drawer-toggle inline-drawer-header">
-            <b>手动转发</b>
-            <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
-        </div>
-        <div class="inline-drawer-content">
-            <label class="manual-relay-setting">
-                <input type="checkbox" id="manual-relay-mode"><span>启用</span>
-            </label>
-            <details class="manual-relay-reply-settings">
-                <summary>回复处理设置</summary>
-                <label class="manual-relay-setting">
-                    <input type="checkbox" id="manual-relay-double-newlines"><span>自动补齐段落空行（双换行）</span>
+        <div class="inline-drawer">
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <strong>手动转发</strong>
+                <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+            </div>
+            <div class="inline-drawer-content">
+                <label class="flex-container manual-relay-setting">
+                    <input type="checkbox" id="manual-relay-mode"><span>启用</span>
                 </label>
-                <p class="manual-relay-help">将相邻非空文本行之间的单换行补成双换行，已有空行和代码块内部保持不变。</p>
-                <label class="manual-relay-setting">
-                    <input type="checkbox" id="manual-relay-status-placeholder"><span>自动补齐文末 &lt;StatusPlaceHolderImpl/&gt;</span>
-                </label>
-                <p class="manual-relay-help">文末已有标记时不重复添加。点击回复框的“确定”时处理。</p>
-                <button type="button" class="menu_button" id="manual-relay-save-settings">保存设置</button>
-                <div role="status" aria-live="polite"></div>
-            </details>
+                <details class="manual-relay-reply-settings">
+                    <summary>回复处理设置</summary>
+                    <div class="manual-relay-options">
+                        <label class="flex-container manual-relay-setting" title="把单换行补成双换行，已有空行和代码块内部保持不变。">
+                            <input type="checkbox" id="manual-relay-double-newlines"><span>自动补齐双换行</span>
+                        </label>
+                        <label class="flex-container manual-relay-setting" title="文末缺少 &lt;StatusPlaceHolderImpl/&gt; 时自动补上，已有标记不会重复添加。">
+                            <input type="checkbox" id="manual-relay-status-placeholder"><span>补齐文末状态标记</span>
+                        </label>
+                    </div>
+                    <div class="manual-relay-settings-actions">
+                        <button type="button" class="menu_button" id="manual-relay-save-settings" title="保存后，在回复框点击“确定”时应用这些选项。">保存设置</button>
+                        <span role="status" aria-live="polite"></span>
+                    </div>
+                </details>
+            </div>
         </div>`;
     const checkbox = drawer.querySelector('#manual-relay-mode');
     checkbox.checked = ctx.extensionSettings.manualRelay?.enabled ?? true;

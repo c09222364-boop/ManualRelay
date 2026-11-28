@@ -1,12 +1,13 @@
-.manual-relay-setting { display: flex; align-items: center; gap: 6px; padding: 8px 15px 12px; }
-.manual-relay-setting input { width: 16px; height: 16px; accent-color: #7da287; }
-.manual-relay-reply-settings { margin: 0 15px 12px; }
-.manual-relay-reply-settings summary { cursor: pointer; padding: 6px 0; }
-.manual-relay-reply-settings .manual-relay-setting { padding: 8px 0 4px; align-items: flex-start; }
-.manual-relay-reply-settings input { flex-shrink: 0; }
-.manual-relay-reply-settings .manual-relay-setting span { overflow-wrap: anywhere; min-width: 0; }
-.manual-relay-help { margin: 0 0 8px; font-size: .85em; opacity: .8; }
-.manual-relay-reply-settings [role="status"] { min-height: 1.4em; font-size: .9em; }
+#manual-relay-settings .manual-relay-setting { display: flex; align-items: center; flex-wrap: nowrap; gap: 5px; margin: 0; padding: 0; }
+#manual-relay-settings .manual-relay-setting input { flex-shrink: 0; }
+#manual-relay-settings .manual-relay-setting span { min-width: 0; overflow-wrap: anywhere; }
+#manual-relay-settings .manual-relay-reply-settings { margin: 4px 0 0; padding: 0; }
+#manual-relay-settings summary { cursor: pointer; padding: 0; margin: 0; }
+#manual-relay-settings .manual-relay-options { display: grid; gap: 2px; margin-top: 4px; }
+#manual-relay-settings .manual-relay-settings-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+#manual-relay-save-settings { display: inline-flex; flex: 0 0 auto; width: max-content; max-width: 100%; white-space: nowrap; word-break: normal; margin: 0; padding: 3px 8px; }
+#manual-relay-settings [role="status"] { font-size: .85em; }
+#manual-relay-settings [role="status"]:empty { display: none; }
 
 .st-manual-relay {
     box-sizing: border-box;

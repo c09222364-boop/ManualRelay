@@ -156,7 +156,7 @@ test('each reference uses its own local tokenizer without changing the connectio
     const host = createHost();
     const before = structuredClone(host.ctx.extensionSettings);
     const text = JSON.stringify([{ role: 'user', content: '你好\n😀' }], null, 2);
-    for (const profile of ['gpt-4o', 'gpt-4', 'claude', 'gemma']) {
+    for (const profile of ['gpt-4o', 'claude', 'gemma', 'deepseek']) {
         const signal = new AbortController().signal;
         assert.equal(await host.env.countPromptTokens(text, profile, host.ctx, signal), 3);
         const request = host.requests.at(-1);
@@ -199,22 +199,32 @@ test('counter displays compact approximate tokens and keeps Unicode character co
     stop();
 });
 
-test('reference choice is saved, restored and preserves reply settings', async () => {
+test('DeepSeek reference is saved, restored and preserves reply settings', async () => {
     const host = createHost({ manualRelay: { enabled: false, ...both } });
     const dialog = host.env.document.createElement('dialog');
     const stop = host.env.startPromptCounter(dialog, '正文', host.ctx);
     const select = dialog.querySelector('#relay-token-profile');
-    select.value = 'gemma';
+    select.value = 'deepseek';
     select.onchange();
-    assert.deepEqual(host.persisted.manualRelay, { enabled: false, ...both, tokenProfile: 'gemma' });
+    assert.deepEqual(host.persisted.manualRelay, { enabled: false, ...both, tokenProfile: 'deepseek' });
     const restored = createHost(host.persisted);
     const restoredDialog = restored.env.document.createElement('dialog');
     const stopRestored = restored.env.startPromptCounter(restoredDialog, '正文', restored.ctx);
-    assert.equal(restoredDialog.querySelector('#relay-token-profile').value, 'gemma');
-    assert.equal(restored.requests[0].url, '/api/tokenizers/openai/encode?model=gemma');
+    assert.equal(restoredDialog.querySelector('#relay-token-profile').value, 'deepseek');
+    assert.equal(restored.requests[0].url, '/api/tokenizers/openai/encode?model=deepseek');
     await settle();
     stop();
     stopRestored();
+});
+
+test('legacy GPT choice migrates to the unified GPT reference without losing other preferences', async () => {
+    const host = createHost({ manualRelay: { enabled: false, ...both, tokenProfile: 'gpt-4' } });
+    const dialog = host.env.document.createElement('dialog');
+    const stop = host.env.startPromptCounter(dialog, '正文', host.ctx);
+    assert.equal(dialog.querySelector('#relay-token-profile').value, 'gpt-4o');
+    assert.deepEqual(host.persisted.manualRelay, { enabled: false, ...both, tokenProfile: 'gpt-4o' });
+    await settle();
+    stop();
 });
 
 test('unknown saved reference falls back to a known profile', async () => {
