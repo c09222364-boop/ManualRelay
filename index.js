@@ -6,6 +6,106 @@ const model = 'manual-relay';
 const context = () => window.SillyTavern.getContext();
 let pending = null;
 
+const tokenProfiles = [
+    { id: 'gpt-4o', label: 'GPT-4o' },
+    { id: 'gpt-4', label: 'GPT-3.5 / GPT-4' },
+    { id: 'claude', label: 'Claude' },
+    { id: 'gemma', label: 'Gemini' },
+];
+
+async function countPromptTokens(text, profile, ctx, signal) {
+    if (!tokenProfiles.some(item => item.id === profile)) throw new Error('Unknown tokenizer');
+    // Use the host's local encode endpoint asynchronously. getTextTokens is
+    // synchronous, and the current connection's model is only our relay marker.
+    const response = await window.fetch(`/api/tokenizers/openai/encode?model=${encodeURIComponent(profile)}`, {
+        method: 'POST', headers: ctx.getRequestHeaders(),
+        body: JSON.stringify({ text }), signal,
+    });
+    if (!response.ok) throw new Error('Tokenizer unavailable');
+    const data = await response.json();
+    // The host can return empty ids with a guessed count when loading fails.
+    // Do not present that fallback as the selected tokenizer's measurement.
+    if (!Number.isSafeInteger(data?.count) || data.count < 0 ||
+        !Array.isArray(data.ids) || data.ids.length !== data.count ||
+        (text.length > 0 && data.count === 0)) throw new Error('Invalid token count');
+    return data.count;
+}
+
+function startPromptCounter(dialog, text, ctx) {
+    const select = dialog.querySelector('#relay-token-profile');
+    const stats = dialog.querySelector('[data-prompt-stats]');
+    const saved = ctx.extensionSettings.manualRelay?.tokenProfile;
+    select.value = tokenProfiles.some(item => item.id === saved) ? saved : tokenProfiles[0].id;
+    const characters = Array.from(text).length.toLocaleString('zh-CN');
+    stats.title = `完整复制文本共 ${characters} 字符；所有选项均为 token 估算，不含目标网页的其他上下文。`;
+    let active = null;
+    function cancelActive() {
+        const request = active;
+        active = null;
+        if (request) {
+            clearTimeout(request.timer);
+            request.controller.abort();
+        }
+    }
+    async function refresh() {
+        cancelActive();
+        const request = { controller: new AbortController(), timer: null };
+        active = request;
+        stats.textContent = '~ … tk';
+        request.timer = setTimeout(() => request.controller.abort(), 8000);
+        try {
+            const count = await countPromptTokens(text, select.value, ctx, request.controller.signal);
+            if (active === request) stats.textContent = `~ ${count.toLocaleString('zh-CN')} tk`;
+        } catch {
+            if (active === request) stats.textContent = 'tk 暂不可用';
+        } finally {
+            clearTimeout(request.timer);
+            if (active === request) active = null;
+        }
+    }
+    select.onchange = () => {
+        const prefs = ctx.extensionSettings.manualRelay ??= {};
+        prefs.tokenProfile = select.value;
+        ctx.saveSettingsDebounced();
+        void refresh();
+    };
+    void refresh();
+    return () => {
+        select.onchange = null;
+        cancelActive();
+    };
+}
+
+export function processReply(text, prefs = {}) {
+    if (prefs.doubleNewlines) {
+        // Keep existing blank lines and line endings, including whitespace-only lines.
+        // Fenced code is not prose: preserve its internal formatting.
+        const parts = text.split(/(\r\n|\n|\r)/);
+        let fence = null;
+        for (let i = 0; i < parts.length; i += 2) {
+            const marker = parts[i].match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+            const insideFence = fence !== null;
+            if (marker) {
+                if (!fence && (marker[1][0] !== '`' || !marker[2].includes('`'))) {
+                    fence = marker[1];
+                } else if (fence && marker[1][0] === fence[0] &&
+                    marker[1].length >= fence.length && !marker[2].trim()) {
+                    fence = null;
+                }
+            }
+            if (i > 0 && !insideFence && parts[i - 2].trim() && parts[i].trim()) {
+                parts[i - 1] += parts[i - 1];
+            }
+        }
+        text = parts.join('');
+    }
+    if (prefs.ensureStatusPlaceholder && text.trim() && !/<StatusPlaceHolderImpl\s*\/>\s*$/.test(text)) {
+        const newline = text.match(/\r\n|\n|\r/)?.[0] ?? '\n';
+        text = text.trimEnd() + newline + newline + '<StatusPlaceHolderImpl/>';
+    }
+    return text;
+}
+
 function chatIdentity() {
     const ctx = context();
     return JSON.stringify([ctx.groupId, ctx.characterId, ctx.getCurrentChatId()]);
@@ -42,7 +142,16 @@ function askForReply(messages, character, signal) {
         <h2 id="relay-title">手动转发</h2>
         <div class="relay-row">
             <label for="relay-prompt">提示词</label>
-            <button class="menu_button" type="button" data-copy autofocus>复制</button>
+            <div class="relay-copy-controls">
+                <span class="relay-prompt-stats" data-prompt-stats aria-live="polite"></span>
+                <button class="menu_button" type="button" data-copy autofocus>复制</button>
+            </div>
+        </div>
+        <div class="relay-token-controls">
+            <label for="relay-token-profile">计数参考</label>
+            <select id="relay-token-profile" class="text_pole" title="选择自动保存，只影响 token 估算，不切换聊天模型。">
+                ${tokenProfiles.map(item => `<option value="${item.id}">${item.label}</option>`).join('')}
+            </select>
         </div>
         <textarea id="relay-prompt" class="text_pole" rows="7" readonly spellcheck="false"></textarea>
         <label for="relay-answer">粘贴</label>
@@ -61,11 +170,13 @@ function askForReply(messages, character, signal) {
     prompt.value = JSON.stringify(messages, null, 2);
 
     return new Promise((resolve, reject) => {
+        let stopCounting = () => {};
         const onAbort = () => finish();
         const onChatChange = () => { if (chatIdentity() !== chat) finish(); };
         function finish(value) {
             if (pending !== onAbort) return;
             pending = null;
+            stopCounting();
             signal?.removeEventListener('abort', onAbort);
             ctx.eventSource.removeListener(ctx.eventTypes.CHAT_CHANGED, onChatChange);
             if (dialog.open) dialog.close();
@@ -87,10 +198,13 @@ function askForReply(messages, character, signal) {
         reply.oninput = () => { save.disabled = !reply.value.trim(); };
         save.onclick = () => {
             if (chatIdentity() !== chat || signal?.aborted) return finish();
-            if (reply.value.trim()) finish(reply.value);
+            if (reply.value.trim()) finish(processReply(reply.value, ctx.extensionSettings.manualRelay));
         };
         document.body.append(dialog);
-        try { dialog.showModal(); } catch { finish(); }
+        try {
+            dialog.showModal();
+            stopCounting = startPromptCounter(dialog, prompt.value, ctx);
+        } catch { finish(); }
     });
 }
 
@@ -192,9 +306,37 @@ async function initializeMode() {
             <label class="manual-relay-setting">
                 <input type="checkbox" id="manual-relay-mode"><span>启用</span>
             </label>
+            <details class="manual-relay-reply-settings">
+                <summary>回复处理设置</summary>
+                <label class="manual-relay-setting">
+                    <input type="checkbox" id="manual-relay-double-newlines"><span>自动补齐段落空行（双换行）</span>
+                </label>
+                <p class="manual-relay-help">将相邻非空文本行之间的单换行补成双换行，已有空行和代码块内部保持不变。</p>
+                <label class="manual-relay-setting">
+                    <input type="checkbox" id="manual-relay-status-placeholder"><span>自动补齐文末 &lt;StatusPlaceHolderImpl/&gt;</span>
+                </label>
+                <p class="manual-relay-help">文末已有标记时不重复添加。点击回复框的“确定”时处理。</p>
+                <button type="button" class="menu_button" id="manual-relay-save-settings">保存设置</button>
+                <div role="status" aria-live="polite"></div>
+            </details>
         </div>`;
-    const checkbox = drawer.querySelector('input');
+    const checkbox = drawer.querySelector('#manual-relay-mode');
     checkbox.checked = ctx.extensionSettings.manualRelay?.enabled ?? true;
+    const doubleNewlines = drawer.querySelector('#manual-relay-double-newlines');
+    const statusPlaceholder = drawer.querySelector('#manual-relay-status-placeholder');
+    const settingsStatus = drawer.querySelector('[role="status"]');
+    doubleNewlines.checked = ctx.extensionSettings.manualRelay?.doubleNewlines ?? false;
+    statusPlaceholder.checked = ctx.extensionSettings.manualRelay?.ensureStatusPlaceholder ?? false;
+    for (const input of [doubleNewlines, statusPlaceholder]) {
+        input.onchange = () => { settingsStatus.textContent = '有未保存的更改'; };
+    }
+    drawer.querySelector('#manual-relay-save-settings').onclick = () => {
+        const prefs = ctx.extensionSettings.manualRelay ??= {};
+        prefs.doubleNewlines = doubleNewlines.checked;
+        prefs.ensureStatusPlaceholder = statusPlaceholder.checked;
+        ctx.saveSettingsDebounced();
+        settingsStatus.textContent = '设置已保存';
+    };
     const toolbox = document.querySelector('#rm_extensions_block #chat-toolbox-extension-settings');
     if (toolbox) toolbox.after(drawer);
     else settingsPanel.append(drawer);

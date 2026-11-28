@@ -1,5 +1,12 @@
 .manual-relay-setting { display: flex; align-items: center; gap: 6px; padding: 8px 15px 12px; }
 .manual-relay-setting input { width: 16px; height: 16px; accent-color: #7da287; }
+.manual-relay-reply-settings { margin: 0 15px 12px; }
+.manual-relay-reply-settings summary { cursor: pointer; padding: 6px 0; }
+.manual-relay-reply-settings .manual-relay-setting { padding: 8px 0 4px; align-items: flex-start; }
+.manual-relay-reply-settings input { flex-shrink: 0; }
+.manual-relay-reply-settings .manual-relay-setting span { overflow-wrap: anywhere; min-width: 0; }
+.manual-relay-help { margin: 0 0 8px; font-size: .85em; opacity: .8; }
+.manual-relay-reply-settings [role="status"] { min-height: 1.4em; font-size: .9em; }
 
 .st-manual-relay {
     box-sizing: border-box;
@@ -16,8 +23,12 @@
 }
 .st-manual-relay::backdrop { background: rgb(0 0 0 / 65%); }
 .st-manual-relay h2 { margin: 0 0 1rem; font-size: 1.25em; }
-.st-manual-relay .relay-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.st-manual-relay .relay-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.st-manual-relay .relay-copy-controls { display: flex; align-items: center; gap: .6rem; margin-left: auto; }
 .st-manual-relay .relay-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: .8rem; }
+.st-manual-relay .relay-token-controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: .5rem; }
+.st-manual-relay .relay-token-controls select { flex: 1 1 15rem; width: 100%; min-width: 0; margin: 0; font: inherit; }
+.st-manual-relay .relay-prompt-stats { font-size: .9em; white-space: nowrap; }
 .st-manual-relay label { display: block; font-weight: 600; }
 .st-manual-relay textarea { box-sizing: border-box; width: 100%; margin: .4rem 0 .75rem; resize: vertical; }
 .st-manual-relay button { width: auto; margin: 0; padding: .4rem .7rem; font: inherit; }
